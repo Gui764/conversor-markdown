@@ -94,8 +94,8 @@ def gravar_sem_sobrescrever(arq: Path, pasta: Path, conteudo: str) -> Path:
     mesmo nome no meio do caminho, tentamos o próximo nome livre.
     """
     tmp = pasta / f".{arq.stem}.{os.getpid()}.{threading.get_ident()}.tmp"
-    tmp.write_text(conteudo, encoding="utf-8")
     try:
+        tmp.write_text(conteudo, encoding="utf-8")    # dentro do try: se falhar, o finally apaga o .tmp
         for _ in range(1000):
             destino = destino_livre(arq, pasta)
             try:

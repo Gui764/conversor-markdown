@@ -72,7 +72,8 @@ STATUS = {
 LIMITE_PREVIA = 200 * 1024          # caracteres mostrados na pré-visualização
 LINHA_SEM_REALCE = 2000             # linhas maiores que isso não ganham cores (evita travar a janela)
 LIXO_DO_SISTEMA = {"desktop.ini", "thumbs.db", ".ds_store"}
-RE_REALCE = re.compile(r"\*\*([^*\n]{1,500}?)\*\*|\[([^\]\n]{1,300})\]\(([^)\s]{1,1000})\)")
+# Repetições limitadas ({1,N}) evitam o retrocesso quadrático que travava a prévia em linhas longas.
+RE_REALCE = re.compile(r"\*\*([^\n]{1,500}?)\*\*|\[([^\]\n]{1,300})\]\(([^)\n]{1,1000})\)")
 
 
 def explorer() -> str:
@@ -558,6 +559,7 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper):
             self.lista.item(iid, values=(texto, ""), tags=(tag,))
         if self.itens:
             self.lbl_vazio.place_forget()
+        self._recalcular_ultimo_md()
         self._atualizar_resumo()
         self._botoes(True)
 
@@ -736,9 +738,11 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper):
     def _fim(self, _cont):
         self.ocupado = False
         self.cancelar.clear()
-        for item in self.itens.values():         # segurança: nada fica preso em "andamento"
+        texto_fila, tag_fila = STATUS["fila"]
+        for iid, item in self.itens.items():    # segurança: nada fica preso em "andamento"
             if item["estado"] == "andamento":
                 item["estado"] = "fila"
+                self.lista.item(iid, values=(texto_fila, ""), tags=(tag_fila,))
         self._atualizar_resumo()
         self.lista.yview_moveto(0)
         self._botoes(True)
@@ -875,7 +879,10 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper):
         if md and md.exists():
             self._mostrar_no_explorer(md)
         elif md and md.parent.exists():
-            self._mostrar_no_explorer(md.parent)
+            try:
+                subprocess.Popen([explorer(), str(md.parent)])     # abre a pasta (o .md foi apagado)
+            except OSError as e:
+                messagebox.showerror("Abrir pasta", f"Não foi possível abrir o Explorer:\n\n{e}")
         else:
             messagebox.showinfo("Abrir pasta", "Nenhum arquivo convertido ainda.")
 

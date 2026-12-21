@@ -213,3 +213,20 @@ def test_falha_inesperada_nao_deixa_a_janela_presa_em_convertendo():
     msgs = falso.mensagens()
     assert msgs[-1][0] == "fim"
     assert "falha interna" in msgs[1][2].erro
+
+
+def test_realce_continua_marcando_negrito_e_links_comuns():
+    from conversor_markdown.app import RE_REALCE
+    achados = [m.group(0) for m in RE_REALCE.finditer(
+        'Veja **muito importante** e **a *b* c** no [site](https://exemplo.com/a b "título").')]
+    assert achados == ["**muito importante**", "**a *b* c**", '[site](https://exemplo.com/a b "título")']
+
+
+def test_gravacao_que_falha_nao_deixa_temporario(tmp_path, monkeypatch):
+    def falha(self, *a, **k):
+        raise OSError("disco cheio")
+    monkeypatch.setattr(Path, "write_text", falha)
+    with pytest.raises(OSError):
+        gravar_sem_sobrescrever(tmp_path / "a.pdf", tmp_path, "texto")
+    monkeypatch.undo()
+    assert not list(tmp_path.iterdir())
