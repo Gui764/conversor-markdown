@@ -62,7 +62,7 @@ Todas as opções ficam salvas e valem na próxima vez que o programa abrir.
 
 **Recursos extras**
 
-- **Ler texto de imagens (OCR):** ligado por padrão. Usa o OCR do próprio Windows, em português, sem internet. Vale para .png, .jpg, .jpeg, .bmp, .gif, .tif e .tiff. Desligado, as imagens aparecem como "Ignorado".
+- **Ler texto de imagens (OCR):** ligado por padrão. Usa o OCR do próprio Windows, em português, sem internet. Vale para .png, .jpg, .jpeg, .bmp, .gif, .tif e .tiff, e também para as páginas de PDF que não têm texto selecionável (provas escaneadas, fotos de documentos): cada página é desenhada a 300 dpi e passa pelo OCR. Num PDF todo digitalizado, o .md ganha uma seção `## Página N` por página; num PDF misto, as páginas lidas por OCR vêm no fim, em "Páginas digitalizadas". Desligado, as imagens aparecem como "Ignorado" e um PDF todo digitalizado dá erro explicando que falta ligar o OCR. Texto impresso sai bem; letra de mão e fórmulas, não.
 - **Transcrever áudio:** desligado por padrão, porque envia o áudio ao serviço de reconhecimento de fala do Google. Precisa de internet. Aceita .wav, .flac e .aiff; .mp3, .m4a e outros formatos exigem o [ffmpeg](https://ffmpeg.org) instalado. Desligado, os áudios aparecem como "Ignorado" e não saem do computador.
 
 **Tema**

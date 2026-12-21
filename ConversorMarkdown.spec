@@ -19,7 +19,8 @@ datas += collect_data_files("pdfminer")
 # MarkItDown e seus conversores, interface (temas do customtkinter, binários do tkdnd),
 # detecção do tema do Windows, OCR do Windows e áudio
 for pacote in ("markitdown", "magika", "onnxruntime", "mammoth", "pptx",
-               "customtkinter", "darkdetect", "tkinterdnd2", "winrt", "speech_recognition"):
+               "customtkinter", "darkdetect", "tkinterdnd2", "winrt", "speech_recognition",
+               "pypdfium2", "pypdfium2_raw"):   # OCR de PDF: desenha as páginas (pdfium.dll)
     d, b, h = collect_all(pacote)
     datas += d
     binaries += b

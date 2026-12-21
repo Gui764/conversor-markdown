@@ -190,7 +190,7 @@ def test_cancelar_devolve_os_restantes_para_a_fila():
     from conversor_markdown.app import App
 
     class ConversorQueCancela:
-        def converter(self, arq, cfg, raiz):
+        def converter(self, arq, cfg, raiz, cancelar=None):
             falso.cancelar.set()                    # o usuário clica em Cancelar durante o 1º arquivo
             return motor.Resultado(origem=arq, ok=True, destino=arq)
 
@@ -205,7 +205,7 @@ def test_falha_inesperada_nao_deixa_a_janela_presa_em_convertendo():
     from conversor_markdown.app import App
 
     class ConversorQuebrado:
-        def converter(self, arq, cfg, raiz):
+        def converter(self, arq, cfg, raiz, cancelar=None):
             raise SystemError("falha interna")
 
     falso = _AppFalso(ConversorQuebrado())

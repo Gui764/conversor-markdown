@@ -122,6 +122,114 @@ def test_mp3_sem_ffmpeg_da_erro_claro(conversor, tmp_path, monkeypatch):
     assert not r.ok and "ffmpeg" in r.erro
 
 
+def _pdf_digitalizado(caminho: Path, texto: str) -> Path:
+    """PDF só de imagem (sem texto selecionável), como uma folha escaneada."""
+    from PIL import Image, ImageDraw, ImageFont
+    img = Image.new("RGB", (1700, 2200), "white")
+    ImageDraw.Draw(img).text((120, 300), texto, fill="black", font=ImageFont.truetype("arial.ttf", 72))
+    img.save(caminho, "PDF", resolution=200)
+    return caminho
+
+
+def test_pdf_digitalizado_com_ocr_desligado_da_erro_claro(conversor, tmp_path):
+    arq = _pdf_digitalizado(tmp_path / "prova.pdf", "Questão 1")
+    r = converter(conversor, arq, ocr=False)
+    assert not r.ok and "digitalizado" in r.erro and "OCR" in r.erro
+    assert not list(tmp_path.glob("*.md"))           # nada de .md vazio marcado como convertido
+
+
+def test_ocr_de_pdf_para_quando_cancelado(tmp_path):
+    import threading
+    arq = _pdf_digitalizado(tmp_path / "longo.pdf", "Página")
+    cancelar = threading.Event()
+    cancelar.set()
+    with pytest.raises(motor.Cancelado):
+        motor.ocr_pdf(arq, "pt-BR", [0], cancelar)
+
+
+def test_linhas_na_mesma_altura_viram_uma_so():
+    C = motor.Caixa
+    caixas = [
+        C(100, 100, 900, 130, "Questão 1 – Base e coordenadas"), C(1400, 98, 1600, 128, "2,0 pontos"),
+        C(700, 200, 720, 225, "2"), C(600, 202, 620, 227, "1"),        # linha de uma matriz, fora de ordem
+        C(600, 240, 620, 265, "3"), C(700, 238, 720, 263, "6"),
+    ]
+    assert motor.juntar_na_mesma_altura(caixas, 1700) == [
+        "Questão 1 – Base e coordenadas 2,0 pontos", "1 2", "3 6"]
+
+
+def test_duas_colunas_de_texto_nao_se_misturam():
+    C = motor.Caixa
+    caixas = [C(50, 100, 800, 130, "fim da frase da coluna esquerda"),
+              C(900, 102, 1650, 132, "começo da frase da coluna direita")]
+    assert motor.juntar_na_mesma_altura(caixas, 1700) == [
+        "fim da frase da coluna esquerda", "começo da frase da coluna direita"]
+
+
+def test_colchete_alto_nao_junta_as_linhas_da_matriz():
+    C = motor.Caixa
+    caixas = [C(580, 190, 595, 280, "["),                          # colchete que cobre as 2 linhas
+              C(600, 200, 620, 225, "1"), C(700, 200, 720, 225, "2"),
+              C(600, 240, 620, 265, "3"), C(700, 240, 720, 265, "6")]
+    linhas = motor.juntar_na_mesma_altura(caixas, 1700)
+    assert "1 2" in linhas and "3 6" in linhas
+
+
+def test_fim_de_paragrafo_nao_se_junta_com_a_outra_coluna():
+    C = motor.Caixa
+    caixas = [C(50, 60, 800, 90, "linha inteira da coluna esquerda"),
+              C(900, 60, 1650, 90, "linha inteira da coluna direita"),
+              C(50, 100, 250, 130, "do tema."),                     # fim curto do parágrafo
+              C(900, 102, 1650, 132, "outra frase da coluna direita")]
+    assert motor.juntar_na_mesma_altura(caixas, 1700) == [
+        "linha inteira da coluna esquerda", "linha inteira da coluna direita",
+        "do tema.", "outra frase da coluna direita"]
+
+
+def test_tres_colunas_estreitas_de_texto_nao_se_misturam():
+    C = motor.Caixa
+    caixas = []
+    for linha in range(3):
+        y = 100 + 40 * linha
+        for col, x in enumerate((50, 600, 1150)):
+            caixas.append(C(x, y, x + 450, y + 30, f"c{col}l{linha}"))   # 450 px < 30% de 1700
+    assert motor.juntar_na_mesma_altura(caixas, 1700) == [f"c{c}l{l}" for l in range(3) for c in range(3)]
+
+
+def test_caixa_sem_altura_fica_sozinha():
+    C = motor.Caixa
+    caixas = [C(100, 100, 300, 130, "título"), C(400, 110, 500, 110, "_")]
+    assert motor.juntar_na_mesma_altura(caixas, 1700) == ["título", "_"]
+
+
+def test_numero_de_pagina_sozinho_nao_conta_como_texto():
+    assert motor._parece_sem_texto("  12 \n")
+    assert motor._parece_sem_texto("Pág. 3/4")
+    assert not motor._parece_sem_texto("Questão 1 – Matrizes e operações")
+
+
+def test_pdf_misto_mantem_texto_e_acrescenta_paginas_lidas():
+    md = motor._montar_pdf_com_ocr("Texto digitado\n", 3, {1: "Folha escaneada", 2: ""})
+    assert md.startswith("Texto digitado\n\n## Páginas digitalizadas")
+    assert "### Página 2\n\nFolha escaneada" in md and "Página 3" not in md
+
+
+def test_pdf_todo_digitalizado_tem_uma_secao_por_pagina():
+    md = motor._montar_pdf_com_ocr("", 2, {0: "Primeira", 1: ""})
+    assert md == "## Página 1\n\nPrimeira\n\n## Página 2\n\n*(nenhum texto encontrado nesta página)*\n"
+
+
+@pytest.mark.windows_ocr
+def test_pdf_digitalizado_passa_pelo_ocr(conversor, tmp_path):
+    if not motor.ocr_disponivel("pt-BR"):
+        pytest.skip("OCR do Windows em pt-BR não instalado")
+    arq = _pdf_digitalizado(tmp_path / "prova.pdf", "Álgebra Linear: avaliação")
+    r = converter(conversor, arq, ocr=True)
+    assert r.ok and r.metodo == "OCR"
+    texto = r.destino.read_text(encoding="utf-8")
+    assert texto.startswith("## Página 1\n") and "Álgebra Linear" in texto
+
+
 @pytest.mark.windows_ocr
 def test_ocr_le_texto_em_portugues(conversor, tmp_path):
     if not motor.ocr_disponivel("pt-BR"):

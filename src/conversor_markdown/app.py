@@ -275,7 +275,8 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper):
         self.var_ocr = tk.BooleanVar(value=self.cfg.ocr)
         self.var_audio = tk.BooleanVar(value=self.cfg.audio)
         for n, (var, titulo, ajuda, acao) in enumerate((
-            (self.var_ocr, "Ler texto de imagens (OCR)", "Offline, usando o OCR do próprio Windows.",
+            (self.var_ocr, "Ler texto de imagens (OCR)",
+             "Imagens e PDFs digitalizados. Offline, usando o OCR do próprio Windows.",
              self._mudou_ocr),
             (self.var_audio, "Transcrever áudio", "Envia o áudio ao Google para transcrever. "
                                                   "Aceita .wav e .flac; .mp3 precisa do ffmpeg.",
@@ -660,7 +661,7 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper):
                     break
                 self.fila.put(("andamento", iid))
                 try:
-                    r = self.conversor.converter(arq, cfg, raiz)
+                    r = self.conversor.converter(arq, cfg, raiz, self.cancelar)
                 except BaseException as e:        # noqa: BLE001 - qualquer falha vira erro do arquivo
                     r = Resultado(origem=arq, erro=f"{type(e).__name__}: {e}")
                 cont["ok" if r.ok else "ignorado" if r.ignorado else "erro"] += 1
