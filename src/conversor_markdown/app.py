@@ -48,6 +48,13 @@ ACENTO_HOVER = ("#1d4ed8", "#3b78f0")
 ACENTO_FUNDO = ("#eef3ff", "#1c2333")
 SECUNDARIO = ("#eef0f3", "#2a2c31")
 SECUNDARIO_HOVER = ("#e2e5ea", "#34363c")
+# Botões de ação: texto sempre branco; desligado = fundo mais apagado, não texto apagado.
+BRANCO = "#ffffff"
+BOTAO = ("#4b5563", "#3d4048")
+BOTAO_HOVER = ("#374151", "#4a4e57")
+BOTAO_OFF = ("#a8aeb8", "#2c2e34")
+ACENTO_OFF = ("#93b4f5", "#30497a")
+BRANCO_OFF = (BRANCO, "#c4c8cf")
 SELECAO = ("#dbe7ff", "#24324d")
 OK = ("#15803d", "#4ade80")
 ERRO = ("#b91c1c", "#f87171")
@@ -194,7 +201,7 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper):
                      font=self.f_pequena, text_color=SUAVE).pack(pady=(0, 10))
         self.btn_arquivos = ctk.CTkButton(self.drop, text="Adicionar arquivos", height=36,
                                           font=self.f_normal, fg_color=ACENTO, hover_color=ACENTO_HOVER,
-                                          command=self.escolher)
+                                          text_color=BRANCO, command=self.escolher)
         self.btn_arquivos.pack(fill="x", padx=18)
         self.btn_pasta = ctk.CTkButton(self.drop, text="Adicionar pasta", height=36, font=self.f_normal,
                                        fg_color=CARD, hover_color=SECUNDARIO_HOVER, text_color=TEXTO,
@@ -255,12 +262,12 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper):
 
         acoes = ctk.CTkFrame(cl, fg_color="transparent")
         acoes.pack(fill="x", padx=16, pady=(2, 4))
-        secundario = dict(height=32, font=self.f_pequena, fg_color=SECUNDARIO, hover_color=SECUNDARIO_HOVER,
-                          text_color=TEXTO, text_color_disabled=SUAVE, state="disabled")
+        secundario = dict(height=32, font=self.f_pequena, fg_color=BOTAO_OFF, hover_color=BOTAO_HOVER,
+                          text_color=BRANCO, text_color_disabled=BRANCO_OFF, state="disabled")
         self.btn_converter = ctk.CTkButton(acoes, text="Converter", height=32, width=130,
                                            font=ctk.CTkFont("Segoe UI Semibold", 13),
-                                           fg_color=ACENTO, hover_color=ACENTO_HOVER,
-                                           text_color_disabled=("#dbe4f5", "#7d8aa3"),
+                                           fg_color=ACENTO_OFF, hover_color=ACENTO_HOVER,
+                                           text_color=BRANCO, text_color_disabled=BRANCO_OFF,
                                            state="disabled", command=self.converter_fila)
         self.btn_converter.pack(side="left")
         self.btn_remover = ctk.CTkButton(acoes, text="Remover", width=90, command=self.remover, **secundario)
@@ -313,12 +320,12 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper):
         self.lbl_previa = ctk.CTkLabel(cab, text="", font=self.f_pequena, text_color=SUAVE)
         self.lbl_previa.pack(side="left", padx=12)
         self.btn_abrir_md = ctk.CTkButton(cab, text="Abrir", width=70, height=30, font=self.f_pequena,
-                                          fg_color=SECUNDARIO, hover_color=SECUNDARIO_HOVER, text_color=TEXTO,
-                                          text_color_disabled=SUAVE, state="disabled", command=self._abrir_md)
+                                          fg_color=BOTAO_OFF, hover_color=BOTAO_HOVER, text_color=BRANCO,
+                                          text_color_disabled=BRANCO_OFF, state="disabled", command=self._abrir_md)
         self.btn_abrir_md.pack(side="right")
         self.btn_copiar = ctk.CTkButton(cab, text="Copiar", width=70, height=30, font=self.f_pequena,
-                                        fg_color=SECUNDARIO, hover_color=SECUNDARIO_HOVER, text_color=TEXTO,
-                                        text_color_disabled=SUAVE, state="disabled", command=self._copiar)
+                                        fg_color=BOTAO_OFF, hover_color=BOTAO_HOVER, text_color=BRANCO,
+                                        text_color_disabled=BRANCO_OFF, state="disabled", command=self._copiar)
         self.btn_copiar.pack(side="right", padx=6)
 
         caixa = tk.Frame(cp, borderwidth=0, highlightthickness=0)
@@ -625,10 +632,19 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper):
         estado = "normal" if livre else "disabled"
         self.btn_arquivos.configure(state=estado)
         self.btn_pasta.configure(state=estado)
-        self.btn_converter.configure(state="normal" if livre and self._contagem()["fila"] else "disabled")
-        self.btn_remover.configure(state="normal" if livre and self.itens else "disabled")
-        self.btn_limpar.configure(state="normal" if livre and self.itens else "disabled")
-        self.btn_abrir.configure(state="normal" if livre and self.ultimo_md else "disabled")
+        self._ativar(self.btn_converter, livre and self._contagem()["fila"])
+        self._ativar(self.btn_remover, livre and self.itens)
+        self._ativar(self.btn_limpar, livre and self.itens)
+        self._ativar(self.btn_abrir, livre and self.ultimo_md)
+
+    def _ativar(self, botao, ativo):
+        """Liga ou desliga um botão de ação, trocando o fundo para deixar o estado visível."""
+        principal = botao is self.btn_converter
+        if ativo:
+            cor = ACENTO if principal else BOTAO
+        else:
+            cor = ACENTO_OFF if principal else BOTAO_OFF
+        botao.configure(state="normal" if ativo else "disabled", fg_color=cor)
 
     # ================================================================ prévia
     def _item_selecionado(self):
@@ -652,8 +668,8 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper):
     def _mostrar_texto(self, texto, nome, tag_unica=None):
         tem_md = bool(nome)
         self.lbl_previa.configure(text=nome)
-        self.btn_copiar.configure(state="normal" if tem_md else "disabled")
-        self.btn_abrir_md.configure(state="normal" if tem_md else "disabled")
+        self._ativar(self.btn_copiar, tem_md)
+        self._ativar(self.btn_abrir_md, tem_md)
         p = self.previa
         p.configure(state="normal")
         p.delete("1.0", "end")
