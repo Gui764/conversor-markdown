@@ -25,6 +25,8 @@ Os arquivos entram com o status **Na fila**. Adicionar de novo um arquivo que j�
 
 **3. Clique em Converter.** O botão mostra quantos arquivos estão na fila, por exemplo "Converter (5)". Arquivos adicionados depois entram na fila e são convertidos no próximo clique.
 
+Durante a conversão, o mesmo botão vira **Cancelar**: o arquivo atual termina e os restantes voltam para a fila. Se você fechar o programa no meio, ele pergunta antes; os arquivos já convertidos ficam salvos.
+
 Os diálogos de escolha abrem na última pasta usada. Na primeira vez, abrem em Documentos.
 
 ## A tela do programa
@@ -103,6 +105,10 @@ Todos esses formatos foram testados no executável. Arquivos de outros tipos tam
 | Aviso "O OCR do Windows não está disponível" | O idioma configurado não tem OCR instalado no Windows | Instale o pacote de idioma em Configurações do Windows > Hora e idioma. O padrão do programa é pt-BR |
 | Imagem convertida com "(nenhum texto encontrado na imagem)" | A imagem não tem texto legível, ou ele é pequeno ou borrado demais | Use uma imagem com o texto mais nítido |
 | O .md saiu com outro nome, como `dados (csv).md` | Já existia um .md com o mesmo nome na pasta | Comportamento esperado: o programa nunca sobrescreve arquivos |
+| Erro "o conteúdo não é texto" | A extensão não corresponde ao conteúdo (por exemplo, um áudio renomeado para .txt) | Renomeie o arquivo com a extensão certa |
+| Erro "arquivo grande demais" | O arquivo passa do limite (300 MB; 25 MB para áudio) | Divida o arquivo em partes menores |
+| Pré-visualização "cortada nos primeiros 200 KB" | O .md é grande; a prévia mostra só o começo para não travar | Clique em Abrir para ver o arquivo inteiro |
+| Janela de "erro inesperado" | Uma falha interna do programa | Os detalhes ficam em `%APPDATA%\ConversorMarkdown\erros.log`; anexe esse arquivo ao abrir uma issue |
 | Texto de PDF sem tabelas | O PDF guarda só o texto e a posição, não a tabela | Se possível, converta o arquivo original (Word ou Excel) |
 
 Para voltar todas as opções ao padrão, feche o programa e apague o arquivo `%APPDATA%\ConversorMarkdown\config.json`.

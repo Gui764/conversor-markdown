@@ -40,6 +40,8 @@ where = ["src"]
 pythonpath = ["src"]
 testpaths = ["tests"]
 markers = ["windows_ocr: precisa do OCR do Windows em português instalado"]
+# avisos da própria biblioteca SpeechRecognition (aifc/audioop), não do nosso código
+filterwarnings = ["ignore::DeprecationWarning:speech_recognition"]
 
 [tool.ruff]
 line-length = 120

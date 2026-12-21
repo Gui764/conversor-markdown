@@ -21,7 +21,7 @@ import customtkinter as ctk
 from tkinterdnd2 import DND_FILES, TkinterDnD
 
 from conversor_markdown import NOME, __version__
-from conversor_markdown.motor import Config, Conversor, ocr_disponivel
+from conversor_markdown.motor import PASTA_CONFIG, Config, Conversor, Resultado, ocr_disponivel
 
 
 def recurso(nome: str) -> Path:
@@ -69,6 +69,41 @@ STATUS = {
 }
 
 
+LIMITE_PREVIA = 200 * 1024          # caracteres mostrados na pré-visualização
+LINHA_SEM_REALCE = 2000             # linhas maiores que isso não ganham cores (evita travar a janela)
+LIXO_DO_SISTEMA = {"desktop.ini", "thumbs.db", ".ds_store"}
+RE_REALCE = re.compile(r"\*\*([^*\n]{1,500}?)\*\*|\[([^\]\n]{1,300})\]\(([^)\s]{1,1000})\)")
+
+
+def explorer() -> str:
+    return str(Path(os.environ.get("SystemRoot", r"C:\Windows")) / "explorer.exe")
+
+
+def listar_arquivos(raiz: Path, saida: Path | None = None) -> list[Path]:
+    """Arquivos de uma pasta e subpastas, sem .md, sem a pasta de saída e sem arquivos de sistema
+    (desktop.ini, Thumbs.db, temporários do Office "~$..." e ocultos começando com ponto)."""
+    achados = []
+    for pasta, subpastas, nomes in os.walk(raiz, onerror=lambda _e: None):
+        atual = Path(pasta)
+        if saida and (atual == saida or saida in atual.parents):
+            subpastas.clear()
+            continue
+        subpastas[:] = [d for d in subpastas if not d.startswith(".")]
+        for nome in nomes:
+            if (nome.lower() in LIXO_DO_SISTEMA or nome.startswith(("~$", "."))
+                    or nome.lower().endswith(".md")):
+                continue
+            achados.append(atual / nome)
+    return sorted(achados)
+
+
+def ler_previa(md: Path) -> tuple[str, bool]:
+    """Lê só o começo do .md para a pré-visualização. Devolve (texto, cortado)."""
+    with open(md, encoding="utf-8", errors="replace") as f:
+        texto = f.read(LIMITE_PREVIA + 1)
+    return texto[:LIMITE_PREVIA], len(texto) > LIMITE_PREVIA
+
+
 TEMAS = {"Sistema": "sistema", "Claro": "claro", "Escuro": "escuro"}
 MODO_CTK = {"sistema": "system", "claro": "light", "escuro": "dark"}
 
@@ -99,8 +134,10 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper):
         self.TkdndVersion = TkinterDnD._require(self)
 
         self.conversor = Conversor()
-        self.fila = queue.Queue()
+        self.fila: queue.Queue = queue.Queue()
         self.ocupado = False
+        self.lendo_pastas = False
+        self.cancelar = threading.Event()
         self.ultimo_md: Path | None = None
         self.itens: dict[str, dict] = {}          # id da linha -> {"md": Path|None, "info": str}
 
@@ -268,7 +305,7 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper):
                                            font=ctk.CTkFont("Segoe UI Semibold", 13),
                                            fg_color=ACENTO_OFF, hover_color=ACENTO_HOVER,
                                            text_color=BRANCO, text_color_disabled=BRANCO_OFF,
-                                           state="disabled", command=self.converter_fila)
+                                           state="disabled", command=self.clicou_converter)
         self.btn_converter.pack(side="left")
         self.btn_remover = ctk.CTkButton(acoes, text="Remover", width=90, command=self.remover, **secundario)
         self.btn_remover.pack(side="left", padx=(8, 0))
@@ -443,22 +480,50 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper):
     def _soltou(self, evento):
         self._destacar_drop(False)
         caminhos = [Path(p) for p in self.tk.splitlist(evento.data)]
-        tarefas = []
-        for p in caminhos:
-            if p.is_dir():
-                tarefas += [(a, p) for a in self._arquivos_da_pasta(p)]
-            elif p.is_file():
-                tarefas.append((p, None))
-        if tarefas:
+        if caminhos:
             self.cfg.ultima_pasta = str(caminhos[0].parent)
-            self.adicionar(tarefas)
+            self.receber(caminhos)
         return "copy"
 
-    def _arquivos_da_pasta(self, raiz: Path):
+    def _arquivos_da_pasta(self, raiz: Path) -> list[Path]:
         saida = Path(self.cfg.pasta_saida) if self.cfg.usar_pasta_saida and self.cfg.pasta_saida else None
-        return sorted(p for p in raiz.rglob("*")
-                      if p.is_file() and p.suffix.lower() != ".md"
-                      and not (saida and (saida == p.parent or saida in p.parents)))
+        return listar_arquivos(raiz, saida)
+
+    def receber(self, caminhos: list[Path], aviso_vazio: str = ""):
+        """Recebe arquivos e pastas. Pastas são lidas numa thread, para a janela não congelar
+        em pastas enormes ou de rede; o resultado volta pela fila e entra na lista."""
+        if self.ocupado or self.lendo_pastas:
+            messagebox.showinfo("Aguarde", "Espere a operação atual terminar para adicionar mais arquivos.")
+            return
+        arquivos = [(p, None) for p in caminhos if p.is_file()]
+        pastas = [p for p in caminhos if p.is_dir()]
+        if not pastas:
+            if arquivos:
+                self.adicionar(arquivos)
+            return
+        self.lendo_pastas = True
+        self._botoes(True)
+        self.lbl_resumo.configure(text="Lendo a pasta...")
+
+        def varrer():
+            tarefas = list(arquivos)
+            try:
+                for pasta in pastas:
+                    tarefas += [(a, pasta) for a in self._arquivos_da_pasta(pasta)]
+            finally:
+                self.fila.put(("lidos", tarefas, aviso_vazio))
+
+        threading.Thread(target=varrer, daemon=True).start()
+
+    def _lidos(self, tarefas, aviso_vazio):
+        self.lendo_pastas = False
+        if tarefas:
+            self.adicionar(tarefas)
+        else:
+            self._atualizar_resumo()
+            self._botoes(True)
+            if aviso_vazio:
+                messagebox.showinfo("Adicionar pasta", aviso_vazio)
 
     def escolher(self):
         arquivos = filedialog.askopenfilenames(title="Escolha os arquivos", filetypes=TIPOS,
@@ -473,11 +538,7 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper):
             return
         raiz = Path(pasta)
         self.cfg.ultima_pasta = str(raiz)
-        arquivos = self._arquivos_da_pasta(raiz)
-        if not arquivos:
-            messagebox.showinfo("Adicionar pasta", "Nenhum arquivo para converter nessa pasta.")
-            return
-        self.adicionar([(a, raiz) for a in arquivos])
+        self.receber([raiz], aviso_vazio="Nenhum arquivo para converter nessa pasta.")
 
     # ================================================================ lista de espera
     def adicionar(self, tarefas):
@@ -508,6 +569,11 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper):
             self.itens.pop(iid, None)
         self._depois_de_mudar_lista()
 
+    def _recalcular_ultimo_md(self):
+        """O botão "Abrir pasta dos convertidos" só aponta para arquivos que ainda estão na lista."""
+        mds = [i["md"] for i in self.itens.values() if i["estado"] == "ok" and i["md"]]
+        self.ultimo_md = mds[-1] if mds else None
+
     def limpar(self):
         if self.ocupado:
             return
@@ -516,6 +582,7 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper):
         self._depois_de_mudar_lista()
 
     def _depois_de_mudar_lista(self):
+        self._recalcular_ultimo_md()
         self._mostrar_texto("", "")
         if not self.itens:
             self.lbl_vazio.place(relx=0.5, rely=0.58, anchor="center")
@@ -543,20 +610,35 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper):
         if c["erro"]:
             partes.append(f"{c['erro']} com erro")
         self.lbl_resumo.configure(text="  ·  ".join(partes))
-        self.btn_converter.configure(text=f"Converter ({c['fila']})" if c["fila"] else "Converter")
+        if self.ocupado:
+            self.btn_converter.configure(text="Cancelando..." if self.cancelar.is_set() else "Cancelar")
+        else:
+            self.btn_converter.configure(text=f"Converter ({c['fila']})" if c["fila"] else "Converter")
 
     # ================================================================ conversão
+    def clicou_converter(self):
+        """O mesmo botão converte a fila ou, durante a conversão, cancela o que ainda falta."""
+        if self.ocupado:
+            self.cancelar.set()
+            self._atualizar_resumo()
+            self.btn_converter.configure(text="Cancelando...")
+            self.lbl_resumo.configure(text="Cancelando: termina o arquivo atual e para.")
+        else:
+            self.converter_fila()
+
     def converter_fila(self):
         """Converte todos os arquivos com status "Na fila"."""
-        if self.ocupado:
+        if self.ocupado or self.lendo_pastas:
             return
         lote = [(iid, i["arq"], i["raiz"]) for iid, i in self.itens.items() if i["estado"] == "fila"]
         if not lote:
             return
         self.ocupado = True
+        self.cancelar.clear()
         for iid, _, _ in lote:
             self.itens[iid]["estado"] = "andamento"
         self._botoes(False)
+        self.btn_converter.configure(text="Cancelar")
         self.barra.set(0)
         self.lbl_prog.configure(text=f"0 / {len(lote)}")
         if not self.linha_prog.winfo_ismapped():
@@ -566,31 +648,66 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper):
         threading.Thread(target=self._trabalhar, args=(lote, cfg), daemon=True).start()
 
     def _trabalhar(self, lote, cfg):
+        """Roda numa thread. Sempre termina mandando "fim", mesmo se algo inesperado acontecer,
+        para a janela nunca ficar presa em "convertendo"."""
         cont = {"ok": 0, "erro": 0, "ignorado": 0}
-        for i, (iid, arq, raiz) in enumerate(lote, 1):
-            self.fila.put(("andamento", iid))
-            r = self.conversor.converter(arq, cfg, raiz)
-            cont["ok" if r.ok else "ignorado" if r.ignorado else "erro"] += 1
-            self.fila.put(("resultado", iid, r, i, len(lote)))
-        self.fila.put(("fim", cont))
+        try:
+            for i, (iid, arq, raiz) in enumerate(lote, 1):
+                if self.cancelar.is_set():
+                    self.fila.put(("cancelados", [iid for iid, _, _ in lote[i - 1:]]))
+                    break
+                self.fila.put(("andamento", iid))
+                try:
+                    r = self.conversor.converter(arq, cfg, raiz)
+                except BaseException as e:        # noqa: BLE001 - qualquer falha vira erro do arquivo
+                    r = Resultado(origem=arq, erro=f"{type(e).__name__}: {e}")
+                cont["ok" if r.ok else "ignorado" if r.ignorado else "erro"] += 1
+                self.fila.put(("resultado", iid, r, i, len(lote)))
+        finally:
+            self.fila.put(("fim", cont))
 
     def _ler_fila(self):
+        """Lê as mensagens da thread de conversão. Um erro numa mensagem é registrado e não
+        impede a leitura das próximas."""
         try:
             while True:
-                msg = self.fila.get_nowait()
-                if msg[0] == "andamento":
-                    texto, tag = STATUS["andamento"]
-                    self.lista.item(msg[1], values=(texto, ""), tags=(tag,))
-                    self.lista.see(msg[1])
-                elif msg[0] == "resultado":
-                    self._resultado(*msg[1:])
-                elif msg[0] == "fim":
-                    self._fim(msg[1])
-        except queue.Empty:
-            pass
-        self.after(100, self._ler_fila)
+                try:
+                    msg = self.fila.get_nowait()
+                except queue.Empty:
+                    break
+                try:
+                    self._tratar_mensagem(msg)
+                except Exception:
+                    self.report_callback_exception(*sys.exc_info())
+                    if msg[0] == "fim":
+                        self.ocupado = False
+                        self._botoes(True)
+        finally:
+            self.after(100, self._ler_fila)
+
+    def _tratar_mensagem(self, msg):
+        tipo = msg[0]
+        if tipo == "andamento":
+            if self.lista.exists(msg[1]):
+                texto, tag = STATUS["andamento"]
+                self.lista.item(msg[1], values=(texto, ""), tags=(tag,))
+                self.lista.see(msg[1])
+        elif tipo == "resultado":
+            self._resultado(*msg[1:])
+        elif tipo == "cancelados":
+            texto, tag = STATUS["fila"]
+            for iid in msg[1]:
+                if iid in self.itens:
+                    self.itens[iid]["estado"] = "fila"
+                    self.lista.item(iid, values=(texto, ""), tags=(tag,))
+        elif tipo == "fim":
+            self._fim(msg[1])
+        elif tipo == "lidos":
+            self._lidos(*msg[1:])
 
     def _resultado(self, iid, r, i, total):
+        self.barra.set(i / total)
+        self.lbl_prog.configure(text=f"{i} / {total}")
         item = self.itens.get(iid)
         if item is None:                          # removido da lista (não deveria acontecer durante a conversão)
             return
@@ -615,11 +732,13 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper):
         self.lista.item(iid, values=(texto, saida), tags=(tag,))
         if r.ok and not self.lista.selection():
             self.lista.selection_set(iid)
-        self.barra.set(i / total)
-        self.lbl_prog.configure(text=f"{i} / {total}")
 
     def _fim(self, _cont):
         self.ocupado = False
+        self.cancelar.clear()
+        for item in self.itens.values():         # segurança: nada fica preso em "andamento"
+            if item["estado"] == "andamento":
+                item["estado"] = "fila"
         self._atualizar_resumo()
         self.lista.yview_moveto(0)
         self._botoes(True)
@@ -628,11 +747,12 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper):
 
     def _botoes(self, ativos):
         """Habilita cada botão conforme o estado: durante a conversão, a lista não pode mudar."""
-        livre = ativos and not self.ocupado
+        livre = ativos and not self.ocupado and not self.lendo_pastas
         estado = "normal" if livre else "disabled"
         self.btn_arquivos.configure(state=estado)
         self.btn_pasta.configure(state=estado)
-        self._ativar(self.btn_converter, livre and self._contagem()["fila"])
+        # durante a conversão o botão fica ligado, como "Cancelar"
+        self._ativar(self.btn_converter, self.ocupado or (livre and self._contagem()["fila"]))
         self._ativar(self.btn_remover, livre and self.itens)
         self._ativar(self.btn_limpar, livre and self.itens)
         self._ativar(self.btn_abrir, livre and self.ultimo_md)
@@ -660,12 +780,17 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper):
         if not item:
             return
         md = item["md"]
-        if md and md.exists():
-            self._mostrar_texto(md.read_text(encoding="utf-8", errors="replace"), md.name)
+        if md:
+            try:
+                texto, cortado = ler_previa(md)
+            except OSError as e:
+                self._mostrar_texto(f"Não foi possível abrir {md.name}:\n\n{e}", "", "erro")
+                return
+            self._mostrar_texto(texto, md.name, cortado=cortado)
         else:
             self._mostrar_texto(item["info"], "", "erro" if item["estado"] == "erro" else "aviso")
 
-    def _mostrar_texto(self, texto, nome, tag_unica=None):
+    def _mostrar_texto(self, texto, nome, tag_unica=None, cortado=False):
         tem_md = bool(nome)
         self.lbl_previa.configure(text=nome)
         self._ativar(self.btn_copiar, tem_md)
@@ -680,10 +805,16 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper):
                 p.insert("1.0", "(o arquivo convertido ficou vazio)", "aviso")
             for linha in texto.splitlines(keepends=True):
                 self._inserir_linha(linha)
+            if cortado:
+                p.insert("end", f"\n\n(pré-visualização cortada nos primeiros {LIMITE_PREVIA // 1024} KB; "
+                                "use Abrir para ver o arquivo inteiro)\n", "aviso")
         p.configure(state="disabled")
 
     def _inserir_linha(self, linha):
         p = self.previa
+        if len(linha) > LINHA_SEM_REALCE:          # linha enorme: sem cores, para não travar a janela
+            p.insert("end", linha)
+            return
         m = re.match(r"(#{1,6})\s", linha)
         if m:
             p.insert("end", linha, f"titulo{min(len(m.group(1)), 3)}")
@@ -699,7 +830,7 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper):
             p.insert("end", m.group(1), "lista")
             linha = linha[m.end():]
         pos = 0
-        for m in re.finditer(r"\*\*(.+?)\*\*|\[([^\]]+)\]\(([^)]+)\)", linha):
+        for m in RE_REALCE.finditer(linha):
             p.insert("end", linha[pos:m.start()])
             p.insert("end", m.group(0), "negrito" if m.group(1) else "link")
             pos = m.end()
@@ -707,28 +838,66 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper):
 
     def _copiar(self):
         md = self._md_selecionado()
-        if md and md.exists():
-            self.clipboard_clear()
-            self.clipboard_append(md.read_text(encoding="utf-8", errors="replace"))
-            self.btn_copiar.configure(text="Copiado ✓")
-            self.after(1500, lambda: self.btn_copiar.configure(text="Copiar"))
+        if not md:
+            return
+        try:
+            texto = md.read_text(encoding="utf-8", errors="replace")
+        except OSError as e:
+            messagebox.showerror("Copiar", f"Não foi possível ler {md.name}:\n\n{e}")
+            return
+        self.clipboard_clear()
+        self.clipboard_append(texto)
+        self.btn_copiar.configure(text="Copiado ✓")
+        self.after(1500, lambda: self.btn_copiar.configure(text="Copiar"))
 
     def _abrir_md(self, _evento=None):
         md = self._md_selecionado()
-        if md and md.exists():
+        if not (md and md.exists()):
+            return
+        try:
             os.startfile(md)
+        except OSError:
+            # Sem programa associado a .md no Windows: mostra o arquivo no Explorer.
+            messagebox.showinfo("Abrir", "O Windows não tem um programa para abrir arquivos .md.\n"
+                                "Vou mostrar o arquivo na pasta; escolha um programa com o botão direito "
+                                "> Abrir com.")
+            self._mostrar_no_explorer(md)
+
+    def _mostrar_no_explorer(self, md: Path):
+        try:
+            subprocess.Popen([explorer(), "/select,", str(md)])
+        except OSError as e:
+            messagebox.showerror("Abrir pasta", f"Não foi possível abrir o Explorer:\n\n{e}")
 
     def abrir_pasta(self):
         """Abre o Explorer na pasta do .md selecionado (ou do último), com ele marcado."""
         md = self._md_selecionado() or self.ultimo_md
         if md and md.exists():
-            subprocess.Popen(["explorer", "/select,", str(md)])
+            self._mostrar_no_explorer(md)
         elif md and md.parent.exists():
-            os.startfile(md.parent)
+            self._mostrar_no_explorer(md.parent)
         else:
             messagebox.showinfo("Abrir pasta", "Nenhum arquivo convertido ainda.")
 
+    def report_callback_exception(self, tipo, valor, tb):
+        """Erros inesperados da janela: grava em erros.log e avisa (o .exe não tem console)."""
+        texto = "".join(traceback.format_exception(tipo, valor, tb))
+        try:
+            PASTA_CONFIG.mkdir(parents=True, exist_ok=True)
+            with open(PASTA_CONFIG / "erros.log", "a", encoding="utf-8") as f:
+                f.write(f"--- {NOME} {__version__}\n{texto}\n")
+        except OSError:
+            pass
+        messagebox.showerror(f"{NOME}: erro inesperado",
+                             f"{valor}\n\nOs detalhes foram salvos em:\n{PASTA_CONFIG / 'erros.log'}")
+
     def fechar(self):
+        if self.ocupado and not messagebox.askyesno(
+                "Conversão em andamento",
+                "Ainda há arquivos sendo convertidos.\n\nFechar mesmo assim? "
+                "O arquivo atual não será salvo; os já convertidos ficam salvos."):
+            return
+        self.cancelar.set()
         if self.state() == "normal":
             self.cfg.geometria = self.geometry()
         self.cfg.salvar()
@@ -739,12 +908,8 @@ def main():
     app = App()
     # Arquivos arrastados para o ícone do .exe chegam como argumentos
     args = [Path(a) for a in sys.argv[1:]]
-    tarefas = [(p, None) for p in args if p.is_file()]
-    for p in args:
-        if p.is_dir():
-            tarefas += [(a, p) for a in app._arquivos_da_pasta(p)]
-    if tarefas:                               # entram na lista; a conversão começa pelo botão Converter
-        app.after(300, lambda: app.adicionar(tarefas))
+    if args:                                  # entram na lista; a conversão começa pelo botão Converter
+        app.after(300, lambda: app.receber(args))
     app.mainloop()
 
 
