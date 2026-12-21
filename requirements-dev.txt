@@ -1,0 +1,10 @@
+# Ferramentas de desenvolvimento: testes, análise de código e geração do .exe
+# Instalar: python -m pip install -r requirements-dev.txt
+-r requirements.txt
+
+pytest==9.2.0
+ruff==0.17.8
+pyinstaller==6.22.3
+
+# o próprio projeto, em modo de desenvolvimento (permite "python -m conversor_markdown")
+-e .

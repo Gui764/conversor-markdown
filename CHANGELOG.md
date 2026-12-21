@@ -1,0 +1,35 @@
+# Histórico de mudanças
+
+Todas as mudanças relevantes deste projeto ficam registradas aqui.
+
+O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), e o projeto usa [Versionamento Semântico](https://semver.org/lang/pt-BR/).
+
+## [Não lançado]
+
+## [1.0.0] - 2026-12-21
+
+Primeira versão pública.
+
+### Adicionado
+
+- Conversão para Markdown de PDF, Word, Excel (.xlsx e .xls), PowerPoint, HTML, CSV, JSON, XML, TXT, EPUB, e-mails do Outlook (.msg), notebooks Jupyter e arquivos .zip, usando o MarkItDown da Microsoft.
+- OCR de imagens offline, com o OCR nativo do Windows em português.
+- Transcrição de áudio opcional (.wav, .flac, .aiff; .mp3 e .m4a com ffmpeg), desligada por padrão.
+- Arrastar e soltar arquivos e pastas na janela ou no ícone do executável.
+- Lista de espera: os arquivos entram como "Na fila" e só são convertidos ao clicar em Converter; botões Remover (ou tecla Delete) e Limpar lista.
+- Lista com o status de cada arquivo, barra de progresso e resumo da conversão.
+- Pré-visualização do Markdown com destaque de títulos, links e tabelas, e botões Copiar e Abrir.
+- Botão "Abrir pasta dos convertidos", que abre o Explorer com o arquivo selecionado.
+- Opção de salvar em uma pasta de saída, recriando as subpastas.
+- Tema Sistema, Claro ou Escuro; no modo Sistema, acompanha o Windows em tempo real.
+- Configurações salvas entre usos.
+- Ícone próprio e informações de versão no executável.
+
+### Segurança e privacidade
+
+- Arquivos de áudio e vídeo não são enviados a nenhum serviço com a transcrição desligada.
+- O programa nunca sobrescreve arquivos existentes.
+- Os diálogos de escolha nunca abrem na pasta de onde o programa foi iniciado; na primeira vez, abrem em Documentos.
+
+[Não lançado]: ../../compare/v1.0.0...HEAD
+[1.0.0]: ../../releases/tag/v1.0.0

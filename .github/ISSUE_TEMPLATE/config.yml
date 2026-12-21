@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Problemas de conversão de um formato específico
+    url: https://github.com/microsoft/markitdown/issues
+    about: Se o resultado de um formato está errado em qualquer programa que usa o MarkItDown, o problema pode ser do próprio MarkItDown.

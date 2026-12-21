@@ -1,0 +1,25 @@
+# Dependências para rodar o Conversor Markdown (Windows 10/11, Python 3.12)
+# Instalar: python -m pip install -r requirements.txt
+
+# Conversão (Microsoft MarkItDown) com os formatos usados pelo programa
+markitdown[pdf,docx,pptx,xlsx,xls,outlook,audio-transcription]==0.1.10
+
+# Interface
+customtkinter==6.0.0
+darkdetect==0.8.0
+tkinterdnd2==0.7.0
+pillow==13.0.0
+
+# Áudio
+SpeechRecognition==3.18.0
+pydub==0.25.1
+
+# OCR nativo do Windows (Windows.Media.Ocr)
+winrt-runtime==4.2.1
+winrt-Windows.Foundation==4!10.0.28000.3231
+winrt-Windows.Foundation.Collections==4!10.0.28000.3231
+winrt-Windows.Globalization==4!10.0.28000.3231
+winrt-Windows.Graphics.Imaging==4!10.0.28000.3231
+winrt-Windows.Media.Ocr==4!10.0.28000.3231
+winrt-Windows.Storage==4!10.0.28000.3231
+winrt-Windows.Storage.Streams==4!10.0.28000.3231
