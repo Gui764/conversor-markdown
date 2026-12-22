@@ -6,6 +6,17 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), e
 
 ## [Não lançado]
 
+## [1.1.0] - 2026-12-22
+
+### Adicionado
+
+- **OCR de PDF digitalizado:** as páginas sem texto selecionável (provas escaneadas, fotos de documentos) são desenhadas a 300 dpi e passam pelo OCR do Windows, sem internet. Num PDF todo digitalizado, cada página ganha uma seção `## Página N`; num PDF misto, as páginas lidas por OCR vêm no fim, em "Páginas digitalizadas". Texto impresso sai bem; letra de mão e fórmulas, não.
+- Linhas lado a lado na folha (o título da questão e a pontuação, os números de uma matriz) viram uma linha só no `.md`.
+
+### Corrigido
+
+- Um PDF todo digitalizado não gera mais um `.md` vazio: com o OCR desligado, aparece um erro explicando que é preciso ligá-lo.
+
 ## [1.0.1] - 2026-12-21
 
 Correções da revisão de código. Recomendada para todos: corrige uma falha de privacidade.
@@ -57,6 +68,7 @@ Primeira versão pública.
 - O programa nunca sobrescreve arquivos existentes.
 - Os diálogos de escolha nunca abrem na pasta de onde o programa foi iniciado; na primeira vez, abrem em Documentos.
 
-[Não lançado]: ../../compare/v1.0.1...HEAD
+[Não lançado]: ../../compare/v1.1.0...HEAD
+[1.1.0]: ../../compare/v1.0.1...v1.1.0
 [1.0.1]: ../../compare/v1.0.0...v1.0.1
 [1.0.0]: ../../releases/tag/v1.0.0

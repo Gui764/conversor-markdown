@@ -30,7 +30,7 @@
 - **Lista de espera:** monte a lista, remova o que não quiser e só então clique em **Converter**.
 - **Pré-visualização** do Markdown gerado, com botões para copiar e abrir.
 - **Lista com o status** de cada arquivo e barra de progresso.
-- **OCR offline**: lê o texto de imagens com o OCR do próprio Windows, em português.
+- **OCR offline**: lê o texto de imagens e de PDFs digitalizados (provas escaneadas, fotos de documentos) com o OCR do próprio Windows, em português.
 - **Transcrição de áudio** opcional (.wav, .flac, .aiff).
 - **Pasta de saída** à escolha, mantendo as subpastas.
 - **Tema claro, escuro ou igual ao do Windows**, que muda junto com o sistema.
@@ -45,6 +45,10 @@
 
 > [!TIP]
 > Na primeira vez, o Windows SmartScreen pode avisar que o programa é de um "editor desconhecido", porque o executável não tem assinatura digital paga. Clique em **Mais informações → Executar assim mesmo**. O código está todo aqui, e o `.exe` de cada release é gerado automaticamente pelo GitHub Actions a partir dele.
+
+### Versão light
+
+Quer algo menor e mais rápido? O [**Conversor Markdown Light**](https://github.com/Gui764/conversor-markdown-light) é uma versão reescrita em C#: um `.exe` de ~51 MB que abre em menos de 1 segundo. Converte os formatos principais (Word, Excel, PowerPoint, PDF, inclusive digitalizado, HTML, CSV, JSON, XML e imagens com OCR), mas não áudio, `.epub`, `.zip`, `.msg`, `.xls` e `.ipynb`.
 
 ## Como usar
 
@@ -63,7 +67,7 @@ O guia completo, com todas as opções e soluções para problemas comuns, está
 | Planilhas e dados | `.xlsx`, `.xls`, `.csv`, `.json`, `.xml` |
 | Web e texto | `.html`, `.htm`, `.txt`, `.ipynb` |
 | E-mail e pacotes | `.msg` (Outlook), `.zip` (converte cada arquivo de dentro) |
-| Imagens (OCR) | `.png`, `.jpg`, `.jpeg`, `.bmp`, `.gif`, `.tif`, `.tiff` |
+| Imagens (OCR) | `.png`, `.jpg`, `.jpeg`, `.bmp`, `.gif`, `.tif`, `.tiff` e páginas de PDF digitalizado |
 | Áudio (transcrição) | `.wav`, `.flac`, `.aiff`; `.mp3` e `.m4a` com o [ffmpeg](https://ffmpeg.org) instalado |
 
 ## Privacidade
