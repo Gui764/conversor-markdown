@@ -5,7 +5,7 @@
 markitdown[pdf,docx,pptx,xlsx,xls,outlook,audio-transcription]==0.1.10
 
 # OCR de PDF digitalizado: desenha cada página como imagem antes do OCR do Windows
-pypdfium2==5.15.2
+pypdfium2==5.16.1
 
 # Interface
 customtkinter==6.0.0
@@ -14,7 +14,7 @@ tkinterdnd2==0.7.0
 pillow==13.0.0
 
 # Áudio
-SpeechRecognition==3.18.0
+SpeechRecognition==3.19.0
 pydub==0.25.1
 
 # OCR nativo do Windows (Windows.Media.Ocr)
